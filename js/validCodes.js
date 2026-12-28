@@ -48,6 +48,7 @@ const validCodes = [
   "2s11",//15/03/2026
   "2s12",//22/03/2026
   "2s13",//29/03/2026
+  "S52F",//27/12/2026
 ];
 
 // Exportar la variable para que pueda ser usada en otros archivos
