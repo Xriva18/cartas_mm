@@ -225,3 +225,89 @@ a {
 .switch-input:checked+.switch-label .switch-text-right {
     opacity: 1;
 }
+
+/* Sugerencias de códigos relacionados */
+.code-suggestions {
+    margin: 10px 0 8px;
+    color: #6c757d;
+}
+
+.code-suggestions-title {
+    margin-bottom: 8px;
+}
+
+.code-suggestions-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.code-suggestion {
+    padding: 4px 12px;
+    border: 1px solid var(--color1);
+    border-radius: 999px;
+    background-color: #fbf1f0;
+    color: #a85a73;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.code-suggestion:hover,
+.code-suggestion:focus-visible {
+    background-color: var(--color4);
+    border-color: var(--color4);
+    color: white;
+}
+
+/* Enlace sutil debajo de la tarjeta */
+.subtle-link-wrapper {
+    position: relative;
+    z-index: 10;
+    margin-top: 14px;
+    text-align: center;
+}
+
+.subtle-link {
+    color: rgba(255, 255, 255, 0.75);
+    font-size: 13px;
+    text-decoration: none;
+    transition: color 0.2s ease;
+}
+
+.subtle-link:hover,
+.subtle-link:focus-visible {
+    color: white;
+    text-decoration: underline;
+}
+
+/* Página de comentarios */
+.comment-textarea {
+    resize: vertical;
+    min-height: 120px;
+    max-height: 50vh;
+}
+
+.comment-honeypot {
+    position: absolute;
+    left: -9999px;
+}
+
+.comment-status {
+    margin-top: 10px;
+    font-size: 14px;
+    text-align: center;
+    color: #6c757d;
+}
+
+.comment-status:empty {
+    display: none;
+}
+
+.comment-status.error {
+    color: red;
+}
+
+.comment-status.success {
+    color: #a85a73;
+}
