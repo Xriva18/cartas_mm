@@ -45,6 +45,34 @@
       margin: 1rem auto;
     }
 
+    .letter-tabs {
+      display: flex;
+      gap: 0.4rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .letter-tab {
+      flex: 1;
+      padding: 0.55rem 0.8rem;
+      border: none;
+      border-radius: 0.5rem;
+      background-color: rgba(255, 255, 255, 0.55);
+      color: #6b4a55;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s, color 0.2s;
+    }
+
+    .letter-tab[aria-selected="true"] {
+      background-color: var(--color4);
+      color: white;
+    }
+
+    .letter-panel[hidden] {
+      display: none;
+    }
+
     .flip-card {
       width: 100%;
       perspective: 1000px;
@@ -105,26 +133,8 @@
       margin-bottom: 0;
     }
 
-    .flip-btn {
-      display: block;
-      margin: 1.5rem auto 0;
-      padding: 0.6rem 1.8rem;
-      background-color: var(--color4);
-      color: white;
-      border: none;
-      border-radius: 0.5rem;
+    .flip-card {
       cursor: pointer;
-      font-size: 0.95rem;
-      transition: background-color 0.3s, transform 0.2s;
-    }
-
-    .flip-btn:hover {
-      background-color: #c77a93;
-      transform: translateY(-2px);
-    }
-
-    .flip-btn:active {
-      transform: translateY(0);
     }
 
     .dedicattoria {
@@ -161,10 +171,9 @@
         margin-bottom: 0.8rem;
       }
 
-      .flip-btn {
-        padding: 0.5rem 1.5rem;
+      .letter-tab {
+        padding: 0.5rem 0.6rem;
         font-size: 0.9rem;
-        margin-top: 1rem;
       }
     }
   </style>
@@ -174,9 +183,16 @@
 <body>
   <div class="page-container">
     <div class="card-wrapper">
+      <div class="letter-tabs" role="tablist" aria-label="Cartas">
+        <button class="letter-tab" id="tabCarta1" type="button" role="tab" aria-selected="true"
+          aria-controls="panelCarta1">Carta 1</button>
+        <button class="letter-tab" id="tabCarta2" type="button" role="tab" aria-selected="false"
+          aria-controls="panelCarta2">Carta 2</button>
+      </div>
       <div class="flip-card" id="flipCard">
         <div class="flip-card-inner" id="flipCardInner">
           <div class="flip-card-front">
+            <div class="letter-panel" id="panelCarta1" role="tabpanel" aria-labelledby="tabCarta1">
             <p class="letter-paragraph">
               Mira sigue viva la página, la dejara por acá por si alguna vez deseas entrar a revisar.
             </p>
@@ -225,8 +241,17 @@
             <p class="letter-paragraph">
               Posdata: Gracias por el regalo, gracias lo conservaré
             </p>
+            </div>
 
-            <button class="flip-btn" id="flipBtn">Voltear carta</button>
+            <div class="letter-panel" id="panelCarta2" role="tabpanel" aria-labelledby="tabCarta2" hidden>
+            <p class="letter-paragraph">
+              Hi eeeh estaba pensando (a veces si pienso), al parecer lo último que escribi parece que te echando toda la culpa, de echo no fue mi intención esa, quiero decir que la verdad discúlpame por no darte el espacio y el respeto que te mereces, se que la mayor parte de las veces yo no sabía comprenderte o te daba tu espacio, y además de que hacía las cosas que no querías haga, y creo que eso te hacía sentir mal, espero que me perdones y perdón también por todas las veces que me diste la oportunidad y yo no cambie , gracias por siempre darme tu compañía aunque estuvieras cansada aprecio eso, gracias igualmente por los cafecitos.
+            </p>
+
+            <p class="letter-paragraph">
+              No te escribo para que cambies de opinión ni para que me respondas algo en particular. Simplemente sentía que también debía reconocer mi parte y pedirte perdón.
+            </p>
+            </div>
           </div>
           <div class="flip-card-back">
             <p class="dedicattoria mb-2">
@@ -244,9 +269,33 @@
     (function () {
       const flipCard = document.getElementById('flipCard');
       const flipCardInner = document.getElementById('flipCardInner');
-      const flipBtn = document.getElementById('flipBtn');
 
       let isFlipped = false;
+      let ignoreClick = false;
+
+      const tabs = [
+        { tab: document.getElementById('tabCarta1'), panel: document.getElementById('panelCarta1') },
+        { tab: document.getElementById('tabCarta2'), panel: document.getElementById('panelCarta2') }
+      ];
+
+      function showLetter(index) {
+        tabs.forEach(function (item, i) {
+          const active = i === index;
+          item.tab.setAttribute('aria-selected', active ? 'true' : 'false');
+          item.panel.hidden = !active;
+        });
+        if (isFlipped) {
+          toggleFlip();
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+
+      tabs.forEach(function (item, index) {
+        item.tab.addEventListener('click', function (e) {
+          e.stopPropagation();
+          showLetter(index);
+        });
+      });
 
       function toggleFlip() {
         isFlipped = !isFlipped;
@@ -258,16 +307,12 @@
         }
       }
 
-      flipBtn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        toggleFlip();
-      });
-
-      flipCard.addEventListener('click', function (e) {
-        if (e.target === flipBtn) return;
-        if (isFlipped) {
-          toggleFlip();
+      flipCard.addEventListener('click', function () {
+        if (ignoreClick) {
+          ignoreClick = false;
+          return;
         }
+        toggleFlip();
       });
 
       let touchStartY = 0;
@@ -284,10 +329,9 @@
         const deltaY = Math.abs(touchEndY - touchStartY);
         const deltaTime = touchEndTime - touchStartTime;
 
-        if (deltaY < 15 && deltaTime < 300 && e.target !== flipBtn) {
-          if (isFlipped) {
-            toggleFlip();
-          }
+        if (deltaY < 15 && deltaTime < 300) {
+          ignoreClick = true;
+          toggleFlip();
         }
       }, { passive: true });
     })();
