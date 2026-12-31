@@ -7,6 +7,9 @@ let mouseX = 0;
 let mouseY = 0;
 let currentCanvas = null;
 let currentPoints = null;
+let waveState = null;
+let pageInteractionHandler = null;
+let canvasWaveHandler = null;
 
 // Funciones de manejo de eventos (scope global)
 function getPointAtPosition(x, y, points) {
@@ -169,15 +172,121 @@ function initNetworkF1() {
             y: Math.random() * canvas.height,
             vx: (Math.random() - 0.5) * 0.5,
             vy: (Math.random() - 0.5) * 0.5,
+            ox: 0,
+            oy: 0,
+            ovx: 0,
+            ovy: 0,
+            energy: 0,
+            hop: -1,
+            sway: 0.65 + Math.random() * 0.7,
+            phase: Math.random() * Math.PI * 2,
             isDragging: false
         }));
         // Asignar referencia a los puntos
         currentPoints = points;
+        waveState = null;
     }
 
+    function buildNeighbors() {
+        const neighbors = Array.from({ length: points.length }, () => []);
+        for (let i = 0; i < points.length; i++) {
+            for (let j = i + 1; j < points.length; j++) {
+                const dx = points[i].x - points[j].x;
+                const dy = points[i].y - points[j].y;
+                if (Math.hypot(dx, dy) < threshold) {
+                    neighbors[i].push(j);
+                    neighbors[j].push(i);
+                }
+            }
+        }
+        return neighbors;
+    }
+
+    function triggerWave(originX, originY) {
+        if (!points.length) return;
+
+        let start = 0;
+        let best = Infinity;
+        for (let i = 0; i < points.length; i++) {
+            const dx = points[i].x - originX;
+            const dy = points[i].y - originY;
+            const dist = dx * dx + dy * dy;
+            if (dist < best) {
+                best = dist;
+                start = i;
+            }
+        }
+
+        const neighbors = buildNeighbors();
+        const hops = new Array(points.length).fill(-1);
+        const queue = [start];
+        hops[start] = 0;
+        for (let q = 0; q < queue.length; q++) {
+            const current = queue[q];
+            for (const next of neighbors[current]) {
+                if (hops[next] === -1) {
+                    hops[next] = hops[current] + 1;
+                    queue.push(next);
+                }
+            }
+        }
+
+        // Los nodos de otra constelación también reciben la onda, un poco después
+        let maxHop = 0;
+        for (let i = 0; i < points.length; i++) {
+            if (hops[i] === -1) {
+                const dx = points[i].x - originX;
+                const dy = points[i].y - originY;
+                hops[i] = 2 + Math.floor(Math.hypot(dx, dy) / Math.max(threshold, 1));
+            }
+            points[i].hop = hops[i];
+            if (hops[i] > maxHop) maxHop = hops[i];
+        }
+
+        waveState = {
+            born: performance.now(),
+            originX,
+            originY,
+            maxHop
+        };
+    }
+
+    window.triggerNetworkWave = function (originX, originY) {
+        const x = typeof originX === 'number' ? originX : canvas.width / 2;
+        const y = typeof originY === 'number' ? originY : canvas.height / 2;
+        triggerWave(x, y);
+    };
+
     function updatePoints() {
+        const now = performance.now();
+        const hopDelay = 70;
+        const impulseLife = 820;
+
         for (const p of points) {
-            // Solo actualizar posición si no está siendo arrastrado
+            if (waveState && p.hop >= 0) {
+                const age = now - waveState.born - p.hop * hopDelay;
+                if (age > 0 && age < impulseLife) {
+                    const envelope = Math.sin((age / impulseLife) * Math.PI);
+                    const falloff = Math.pow(0.9, p.hop);
+                    const dx = p.x - waveState.originX;
+                    const dy = p.y - waveState.originY;
+                    const angle = Math.atan2(dy, dx) + Math.sin(p.phase + age * 0.01) * 0.85;
+                    const force = 1.7 * envelope * falloff * p.sway;
+                    p.ovx += Math.cos(angle) * force;
+                    p.ovy += Math.sin(angle) * force;
+                    p.energy = Math.max(p.energy, envelope * falloff);
+                }
+            }
+
+            // Inercia del impulso y regreso suave al movimiento natural
+            p.ovx *= 0.9;
+            p.ovy *= 0.9;
+            p.ox += p.ovx;
+            p.oy += p.ovy;
+            p.ox *= 0.9;
+            p.oy *= 0.9;
+            p.energy *= 0.94;
+
             if (!p.isDragging) {
                 p.x += p.vx;
                 p.y += p.vy;
@@ -188,6 +297,10 @@ function initNetworkF1() {
                 p.x = Math.max(0, Math.min(canvas.width, p.x));
                 p.y = Math.max(0, Math.min(canvas.height, p.y));
             }
+        }
+
+        if (waveState && now - waveState.born > waveState.maxHop * hopDelay + impulseLife + 200) {
+            waveState = null;
         }
     }
 
@@ -230,15 +343,15 @@ function initNetworkF1() {
             for (let j = i + 1; j < POINTS; j++) {
                 const p = points[i];
                 const q = points[j];
-                const dx = p.x - q.x;
-                const dy = p.y - q.y;
+                const dx = (p.x + p.ox) - (q.x + q.ox);
+                const dy = (p.y + p.oy) - (q.y + q.oy);
                 const dist = Math.hypot(dx, dy);
                 if (dist < threshold) {
                     const opacity = Math.pow(1 - dist / threshold, 1.5);
                     ctx.globalAlpha = opacity * alphaLine;
                     ctx.beginPath();
-                    ctx.moveTo(p.x, p.y);
-                    ctx.lineTo(q.x, q.y);
+                    ctx.moveTo(p.x + p.ox, p.y + p.oy);
+                    ctx.lineTo(q.x + q.ox, q.y + q.oy);
                     ctx.stroke();
                 }
             }
@@ -259,11 +372,12 @@ function initNetworkF1() {
                 ctx.lineWidth = 2;
                 ctx.stroke();
             } else {
-                // Nodo normal con opacidad pulsante
-                ctx.globalAlpha = pulseOpacity;
-                ctx.fillStyle = hexToRgba(nodeColor, pulseOpacity);
+                // Nodo normal con opacidad pulsante; brilla cuando le llega la onda
+                const glow = Math.min(1, pulseOpacity + p.energy * 0.55);
+                ctx.globalAlpha = glow;
+                ctx.fillStyle = hexToRgba(nodeColor, glow);
                 ctx.beginPath();
-                ctx.arc(p.x, p.y, 4, 0, Math.PI * 2);
+                ctx.arc(p.x + p.ox, p.y + p.oy, 4 + p.energy * 3.4, 0, Math.PI * 2);
                 ctx.fill();
             }
         }
@@ -274,6 +388,38 @@ function initNetworkF1() {
         draw();
         animationFrameId = requestAnimationFrame(animate);
     }
+
+    pageInteractionHandler = function (event) {
+        const target = event.target;
+        if (!target || !target.closest) return;
+
+        const interactive = target.closest('#redirForm, #searchInput, #commentForm, #modeSwitch, .card, .subtle-link, .code-suggestion, .switch-container');
+        if (!interactive && event.type !== 'submit') return;
+
+        let originX = canvas.width / 2;
+        let originY = canvas.height / 2;
+        if (typeof event.clientX === 'number' && (event.clientX || event.clientY)) {
+            originX = event.clientX;
+            originY = event.clientY;
+        } else {
+            const card = document.querySelector('.card');
+            if (card) {
+                const rect = card.getBoundingClientRect();
+                originX = rect.left + rect.width / 2;
+                originY = rect.top + rect.height / 2;
+            }
+        }
+        triggerWave(originX, originY);
+    };
+
+    document.addEventListener('pointerdown', pageInteractionHandler);
+    document.addEventListener('submit', pageInteractionHandler, true);
+    document.addEventListener('focusin', pageInteractionHandler);
+    canvasWaveHandler = function (event) {
+        if (isDragging) return;
+        triggerWave(event.clientX, event.clientY);
+    };
+    canvas.addEventListener('click', canvasWaveHandler);
 
     // Agregar event listeners para mouse
     canvas.addEventListener('mousedown', handleMouseDown);
@@ -302,6 +448,14 @@ function cleanupF1() {
     isInitialized = false;
     isDragging = false;
     draggedPoint = null;
+    waveState = null;
+
+    if (pageInteractionHandler) {
+        document.removeEventListener('pointerdown', pageInteractionHandler);
+        document.removeEventListener('submit', pageInteractionHandler, true);
+        document.removeEventListener('focusin', pageInteractionHandler);
+        pageInteractionHandler = null;
+    }
 
     // Limpiamos el canvas si existe
     const canvas = document.getElementById('networkBg');
@@ -311,6 +465,10 @@ function cleanupF1() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
         }
         // Remover event listeners
+        if (canvasWaveHandler) {
+            canvas.removeEventListener('click', canvasWaveHandler);
+            canvasWaveHandler = null;
+        }
         canvas.removeEventListener('mousedown', handleMouseDown);
         canvas.removeEventListener('mousemove', handleMouseMove);
         canvas.removeEventListener('mouseup', handleMouseUp);
