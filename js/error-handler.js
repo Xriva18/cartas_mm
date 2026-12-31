@@ -147,10 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Verificar si el código existe
         if (validCodes.includes(codigo)) {
-            // Deja ver la onda del fondo antes de abrir la carta
-            window.setTimeout(() => {
-                window.location.href = `html/${codigo}.html`;
-            }, 700);
+            window.location.href = `html/${codigo}.html`;
         } else {
             showError('Código no encontrado.', findRelatedCodes(codigo));
         }
