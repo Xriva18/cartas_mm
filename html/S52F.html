@@ -133,26 +133,8 @@
       margin-bottom: 0;
     }
 
-    .flip-btn {
-      display: block;
-      margin: 1.5rem auto 0;
-      padding: 0.6rem 1.8rem;
-      background-color: var(--color4);
-      color: white;
-      border: none;
-      border-radius: 0.5rem;
+    .flip-card {
       cursor: pointer;
-      font-size: 0.95rem;
-      transition: background-color 0.3s, transform 0.2s;
-    }
-
-    .flip-btn:hover {
-      background-color: #c77a93;
-      transform: translateY(-2px);
-    }
-
-    .flip-btn:active {
-      transform: translateY(0);
     }
 
     .dedicattoria {
@@ -187,12 +169,6 @@
         font-size: 0.9rem;
         line-height: 1.5;
         margin-bottom: 0.8rem;
-      }
-
-      .flip-btn {
-        padding: 0.5rem 1.5rem;
-        font-size: 0.9rem;
-        margin-top: 1rem;
       }
 
       .letter-tab {
@@ -276,8 +252,6 @@
               No te escribo para que cambies de opinión ni para que me respondas algo en particular. Simplemente sentía que también debía reconocer mi parte y pedirte perdón.
             </p>
             </div>
-
-            <button class="flip-btn" id="flipBtn">Voltear carta</button>
           </div>
           <div class="flip-card-back">
             <p class="dedicattoria mb-2">
@@ -295,9 +269,9 @@
     (function () {
       const flipCard = document.getElementById('flipCard');
       const flipCardInner = document.getElementById('flipCardInner');
-      const flipBtn = document.getElementById('flipBtn');
 
       let isFlipped = false;
+      let ignoreClick = false;
 
       const tabs = [
         { tab: document.getElementById('tabCarta1'), panel: document.getElementById('panelCarta1') },
@@ -333,16 +307,12 @@
         }
       }
 
-      flipBtn.addEventListener('click', function (e) {
-        e.stopPropagation();
-        toggleFlip();
-      });
-
-      flipCard.addEventListener('click', function (e) {
-        if (e.target === flipBtn) return;
-        if (isFlipped) {
-          toggleFlip();
+      flipCard.addEventListener('click', function () {
+        if (ignoreClick) {
+          ignoreClick = false;
+          return;
         }
+        toggleFlip();
       });
 
       let touchStartY = 0;
@@ -359,10 +329,9 @@
         const deltaY = Math.abs(touchEndY - touchStartY);
         const deltaTime = touchEndTime - touchStartTime;
 
-        if (deltaY < 15 && deltaTime < 300 && e.target !== flipBtn) {
-          if (isFlipped) {
-            toggleFlip();
-          }
+        if (deltaY < 15 && deltaTime < 300) {
+          ignoreClick = true;
+          toggleFlip();
         }
       }, { passive: true });
     })();
